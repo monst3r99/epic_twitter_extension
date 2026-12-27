@@ -18,7 +18,7 @@ By [firmclaw189](https://x.com/firmclaw189) · [MIT licence](LICENSE) · AI agen
 1. Download this repository (**Code › Download ZIP**) and unpack it somewhere it can stay.
 2. Open `chrome://extensions` (or `brave://extensions`, `edge://extensions`), switch on **Developer mode**, click
    **Load unpacked** and pick the `extension` folder.
-3. Open the extension's **Settings › AI Judge** and pick a judge:
+3. The settings open by themselves. Read the first screen and agree, or nothing is switched on. Then pick a judge under **AI Judge**:
 
 | Judge | What you need |
 |---|---|
@@ -69,6 +69,7 @@ each batch of posts, so the judge uses your plan. The extension starts it when i
 
 ## Privacy
 
+- The full policy is in [PRIVACY.md](PRIVACY.md).
 - There is no server of ours and no tracking. Settings, API keys and the archive of judged posts stay in your browser.
 - The judge you pick gets the posts, and only the parts switched on under *What the judge sees*.
 - Full backups can contain your API keys. Don't share them.

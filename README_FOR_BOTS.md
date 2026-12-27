@@ -4,7 +4,7 @@ For AI agents that install, explain or change this project. People: read [README
 
 ## Facts
 
-- **What:** Feed Firewall 1.22, a Manifest V3 extension for Chromium browsers (111 or newer) that filters X (x.com, twitter.com).
+- **What:** Feed Firewall 1.22.1, a Manifest V3 extension for Chromium browsers (111 or newer) that filters X (x.com, twitter.com).
 - **Author:** firmclaw189. **Licence:** MIT, see `LICENSE`. Keep the copyright notice in copies.
 - **Stack:** plain JavaScript, HTML and CSS. No build step, no package manager, no dependencies. The bridge is Windows PowerShell 5.1.
 - **Run it:** load the `extension/` folder unpacked. After an edit, reload the extension, then reload X.
@@ -54,6 +54,7 @@ For AI agents that install, explain or change this project. People: read [README
 - **`applyLinkedActions()` returns a new `{ filters, ui }`.** It doesn't change its argument: `Object.assign(S, applyLinkedActions(S, x))`.
 - **A new setting** needs a default in `DEFAULTS`. If X's page needs it, add it to `pageConfig()` too. If the ⛨ window can change it, add it to `uiPatch` in `sw.js`.
 - **Changing the shape of saved settings:** raise `schema` in `DEFAULTS` and add a step to `withDefaults()`. Never drop a person's filters or lists.
+- **Nothing runs before the person agrees.** A new install starts with `agreed: false`, which `allOn()` checks. Never set it for them, and update the first-start screen and `PRIVACY.md` when data goes somewhere new.
 - **Never let filtering break X.** If anything fails, X gets its original answer.
 - **After changing a post's height,** call `notifyLayoutReflow()`, or xrev's columns overlap.
 - **Keep the glow on marked posts static** (small pictures). Gradients, shadows and transitions on every post are heavy to draw.

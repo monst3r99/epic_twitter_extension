@@ -6,6 +6,10 @@ import { $, $$, PROVIDERS, S, btn, busy, scheduleSave, send, showMsg, toast } fr
 import { autoPick, claudeEffortOptions, discoveredModels, fillAllModelSelects, refreshSummaries, renderBackup, renderCodexControls, renderSeg } from './judge.js';
 import { showTab } from './options.js';
 
+// Installed from a store, the bridge's files aren't on the PC yet.
+const HELPER_URL = 'https://github.com/monst3r99/epic_twitter_extension';
+const FROM_STORE = !!chrome.runtime.getManifest?.().update_url;
+
 export let bridgeInfo = null; // last /status answer from a running bridge
 export let bridgeOnline = null; // true | false | null (unknown yet)
 export let nativeInfo = null; // last auto-start (native host) check
@@ -431,7 +435,13 @@ export function renderSetupBanner() {
     nativeInfo.code === 'forbidden'
       ? 'One step left: allow this copy of Feed Firewall to start its helper'
       : 'One step left: let Feed Firewall start its helper';
-  const root = knownAppRoot();
+  if (FROM_STORE) {
+    $('#sbHow').textContent = 'The bridge is a small free program for Windows that is not part of the store version. Get it on GitHub (Code › Download ZIP), unpack it somewhere it can stay, then double-click enable-autostart.cmd in that folder and keep this page open. After that the bridge starts automatically.';
+    $('#sbShowFolder').textContent = 'Get it on GitHub';
+    $('#sbShowFolder').title = HELPER_URL;
+    $('#sbOr').hidden = true;
+  }
+  const root = FROM_STORE ? '' : knownAppRoot();
   $('#sbPathRow').hidden = !root;
   if (root) $('#sbPath').textContent = `${root.replace(/[\\/]+$/, '')}\\enable-autostart.cmd`;
   startSetupWatch();
@@ -512,6 +522,7 @@ $('#sbCopy')?.addEventListener('click', async () => {
 });
 
 $('#sbShowFolder')?.addEventListener('click', async () => {
+  if (FROM_STORE) return void chrome.tabs.create({ url: HELPER_URL });
   const url = `chrome://extensions/?id=${chrome.runtime.id}`;
   try {
     await chrome.tabs.create({ url });

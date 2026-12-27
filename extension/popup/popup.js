@@ -311,6 +311,11 @@ async function init() {
   const ver = chrome.runtime.getManifest?.().version;
   if (ver) $('#ver').textContent = `v${ver}`;
   S = structuredClone(await getSettings());
+  if (S.agreed === false) {
+    chrome.runtime.openOptionsPage(); // the first-start screen
+    window.close();
+    return;
+  }
   renderAll();
   renderStats();
   send({ t: 'status' })

@@ -3,8 +3,8 @@
 // hooks on X's data is fixed: Feed Firewall reads first, then hands each response to xrev's feed
 // filter and the post log itself, once. Switch it off in Feed Firewall › On X (applies on reload).
 (() => {
-  let on = true;
-  try { on = JSON.parse(localStorage.getItem('xfw-modules') || '{}')['xrev'] !== false; } catch (_) {}
+  let on = false; // set by Feed Firewall once the person has agreed to the first-start screen
+  try { on = JSON.parse(localStorage.getItem('xfw-modules') || '{}')['xrev'] === true; } catch (_) {}
   if (!on) return;
   const GM_info = { script: { name: 'xrev', version: '9.14', bundledBy: 'Feed Firewall' } };
 // ==UserScript==

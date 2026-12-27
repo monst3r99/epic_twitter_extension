@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Feed Firewall",
-  "version": "1.22",
-  "description": "Judges every post in your X feed with an AI model and removes the ones you don't want before X renders them. Includes xrev (layout, player, hotkeys) and Tweet Grabber (post log).",
+  "version": "1.22.1",
+  "description": "Filters your X feed with AI or your own rules: label, hide or collapse posts you don't want. Adds columns, split view and hotkeys.",
   "minimum_chrome_version": "111",
   "permissions": [
     "storage",

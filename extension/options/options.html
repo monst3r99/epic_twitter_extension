@@ -8,6 +8,24 @@
   <link rel="stylesheet" href="options.css" />
 </head>
 <body>
+  <div id="welcome" class="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle" hidden>
+    <div class="w-card">
+      <h2 id="wTitle">Before Feed Firewall starts</h2>
+      <p>To filter your X feed it has to read it. Everything stays off until you agree.</p>
+      <ul>
+        <li><b>What it reads:</b> the posts X loads for you: text, pictures, links, and the authors' names and public profile details.</li>
+        <li><b>What stays in this browser:</b> your settings, any API keys you enter, and the posts it judged (for 180 days, or as long as you set; ones you mark yourself stay until you clear them). The developer has no server and never receives any of it.</li>
+        <li><b>What leaves it:</b> if you choose an AI judge, posts are sent to that AI (for example Claude, ChatGPT or Google) to be scored, under that company's terms. With <i>Rules only</i>, nothing is sent to an AI. No AI is chosen until you pick one.</li>
+        <li><b>What it does on X:</b> it works in your own X session. It likes, reposts, bookmarks, blocks or mutes only when you press the key or button for it.</li>
+      </ul>
+      <p class="muted small"><a href="https://github.com/monst3r99/epic_twitter_extension/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy policy</a> · You can switch everything off at any time.</p>
+      <div class="row">
+        <button type="button" id="wAgree" class="primary">I agree, switch it on</button>
+        <button type="button" id="wLater" class="ghost">Not now</button>
+        <span id="wNote" class="muted small" hidden>It stays off. You can close this tab.</span>
+      </div>
+    </div>
+  </div>
   <header class="top">
     <div class="top-left">
       <div class="brand">
@@ -51,14 +69,14 @@
         <div class="sb-step">1</div>
         <div class="sb-body">
           <b class="sb-title">One step left: let Feed Firewall start its helper</b>
-          <p>Your browser only lets an extension start a program on your PC after you allow it once. Double-click <code>enable-autostart.cmd</code> in your Feed Firewall folder (next to the <code>extension</code> folder you loaded). After that the bridge starts automatically and logins work.</p>
+          <p id="sbHow">Your browser only lets an extension start a program on your PC after you allow it once. Double-click <code>enable-autostart.cmd</code> in your Feed Firewall folder (next to the <code>extension</code> folder you loaded). After that the bridge starts automatically and logins work.</p>
           <div class="sb-path" id="sbPathRow" hidden><code id="sbPath"></code><button type="button" id="sbCopy" class="ghost tiny">Copy path</button></div>
           <div class="row sb-actions">
             <button type="button" id="sbShowFolder" title="Opens extension details: click the folder path next to Source">Where is that folder?</button>
             <button type="button" id="sbCheck" class="ghost">Check now</button>
             <span class="sb-wait" id="sbWait"><span class="spin"></span><span id="sbWaitText">Waiting for the setup…</span></span>
           </div>
-          <p class="muted small">Or double-click <code>start-bridge.cmd</code> once — it also registers auto-start automatically.</p>
+          <p class="muted small" id="sbOr">Or double-click <code>start-bridge.cmd</code> once — it also registers auto-start automatically.</p>
         </div>
       </div>
 
@@ -147,7 +165,7 @@
           <div class="choice-grid" role="radiogroup" aria-label="Judge backend">
             <label class="choice" data-choice="bridge"><input type="radio" name="backend" data-path="backend" value="bridge" />
               <span class="choice-title">Subscription Bridge</span>
-              <span class="choice-desc">Your Claude, ChatGPT or Google plan, through their own programs on this PC.</span>
+              <span class="choice-desc">Your Claude, ChatGPT or Google plan, through their own programs on this PC. Windows only, one-time setup.</span>
               <span class="choice-foot"><span class="tag good">$0 API</span><span class="choice-state" data-state="bridge"></span></span>
             </label>
             <label class="choice" data-choice="jev"><input type="radio" name="backend" data-path="backend" value="jev" />

@@ -188,6 +188,7 @@ export const ALL_OPS = Object.keys(SCOPES);
 
 export const DEFAULTS = {
   schema: 10,
+  agreed: true, // has the person agreed to the first-start screen? A new install starts with false (withDefaults): everything stays off
   allOn: true, // master switch for everything: Judge, xrev and Post logger
   enabled: true, // the judge: AI filters and free rules
   backend: 'bridge', // 'bridge' | 'jev' | 'cfjev' | 'anthropic' | 'openai' | 'none'
@@ -386,7 +387,8 @@ function addStarters(s, ids) {
 /** Merge stored settings over defaults (one level deep for nested groups). */
 export function withDefaults(stored) {
   const s = structuredClone(DEFAULTS);
-  if (!isObj(stored)) return s;
+  // A new install: nothing runs before the person agrees, and no AI is chosen for them.
+  if (!isObj(stored)) return { ...s, agreed: false, backend: 'none' };
   for (const [k, v] of Object.entries(stored)) {
     if (v === undefined) continue;
     if (isObj(v) && isObj(s[k])) s[k] = { ...s[k], ...v };
@@ -493,7 +495,7 @@ export async function patchSettings(patch) {
 
 // ---------- the four switches: All, Judge, xrev, Post logger ----------
 
-export const allOn = (s) => s?.allOn !== false;
+export const allOn = (s) => s?.allOn !== false && s?.agreed !== false;
 /** Is the judge (AI filters and free rules) working now? */
 export const filterOn = (s) => allOn(s) && !!s?.enabled;
 /** Should this add-on ('xrev' | 'grabber') run? */

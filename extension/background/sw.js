@@ -100,6 +100,7 @@ async function onPortMessage(port, m) {
     case 'feedback':
       return feedback(m);
     case 'setSwitch': // from the ⛨ window on X: 'all' | 'judge' | 'xrev' | 'grabber'
+      if ((await getSettings()).agreed === false) return void chrome.runtime.openOptionsPage();
       await patchSettings(switchPatch(await getSettings(), m.key, !!m.value));
       return;
     case 'chipPos': {
@@ -514,6 +515,7 @@ async function importBackup(bundle) {
   if (merged.backup && !merged.backup.apiKey && cur.backup?.apiKey && merged.backup.baseUrl === cur.backup.baseUrl) merged.backup.apiKey = cur.backup.apiKey;
   if (merged.pangram && !merged.pangram.apiKey && cur.pangram?.apiKey) merged.pangram.apiKey = cur.pangram.apiKey;
   merged.schema = Number(incoming.schema) || 2;
+  delete merged.agreed; // agreeing is done on this browser, not carried in by a file
 
   await patchSettings(merged);
   if (bundle.addonStorage && typeof bundle.addonStorage === 'object') {

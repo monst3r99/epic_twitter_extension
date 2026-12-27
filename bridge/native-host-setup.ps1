@@ -74,7 +74,7 @@ function Test-FeedFirewallFolder([string]$Path) {
   } catch { return $false }
 }
 
-# Ids of every unpacked Feed Firewall copy loaded in Chrome, Brave or Edge, plus this folder's own id.
+# Ids of every Feed Firewall in Chrome, Brave or Edge (loaded unpacked or from a store), plus this folder's own id.
 function Find-FeedFirewallExtensionIds {
   $found = New-Object System.Collections.Generic.List[object]
   $paths = Get-NHPaths
@@ -103,8 +103,9 @@ function Find-FeedFirewallExtensionIds {
           if (-not $set) { continue }
           foreach ($prop in $set.PSObject.Properties) {
             $p = [string]$prop.Value.path
-            if (-not $p -or $p -notmatch '^[A-Za-z]:\\') { continue } # unpacked extensions store an absolute path
-            if ($prop.Name -notmatch '^[a-p]{32}$') { continue }
+            if (-not $p -or $prop.Name -notmatch '^[a-p]{32}$') { continue }
+            # Unpacked extensions store an absolute path; ones from a store a path inside the profile ("<id>\1.22.1_0")
+            if ($p -notmatch '^[A-Za-z]:\\') { $p = Join-Path $prof.FullName (Join-Path 'Extensions' $p) }
             if (-not (Test-FeedFirewallFolder $p)) { continue }
             [void]$found.Add([ordered]@{ id = $prop.Name; source = "$($root.name) ($($prof.Name))"; path = $p })
           }

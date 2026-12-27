@@ -499,6 +499,28 @@ async function renderAddons() {
   $('#addonsBadge').hidden = !dup.length;
 }
 
+/** The first-start screen: nothing is read or filtered before the person agrees. */
+function showWelcome() {
+  $('#welcome').hidden = S.agreed !== false;
+  if (S.agreed === false) $('#wAgree').focus();
+}
+$('#wAgree').addEventListener('click', (e) =>
+  busy(e.currentTarget, async () => {
+    S.agreed = true;
+    await saveNow();
+    showWelcome();
+    rerenderAll();
+    renderSwitches();
+    refreshSummaries();
+    showTab('judge', true);
+    toast('Feed Firewall is on. Pick an AI judge here, or keep Rules only. Then reload X.', 7000);
+  }),
+);
+$('#wLater').addEventListener('click', () => {
+  $('#wNote').hidden = false;
+  window.close();
+});
+
 async function init() {
   const ver = chrome.runtime.getManifest?.().version;
   if (ver && $('#extVer')) $('#extVer').textContent = `v${ver}`;
@@ -529,6 +551,7 @@ async function init() {
   const validTabs = ['overview', 'judge', 'filters', 'rules', 'onpage', 'archive', 'where', 'addons', 'tune'];
   showTab(validTabs.includes(tab) ? tab : needsKey() && S.backend !== 'bridge' ? 'judge' : 'overview');
   renderAddons();
+  showWelcome();
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -538,6 +561,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     setS(structuredClone(s));
     rerenderAll();
     refreshSummaries();
+    showWelcome();
   });
 });
 
