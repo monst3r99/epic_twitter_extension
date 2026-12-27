@@ -1,0 +1,1116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Feed Firewall settings</title>
+  <link rel="icon" href="../icons/icon32.png" />
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="top-left">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="" width="28" height="28" />
+        <span>Feed Firewall</span>
+        <span id="extVer" class="ver-badge"></span>
+      </div>
+      <button type="button" id="headStatus" class="head-status" title="Active judge — click to open AI Judge settings">
+        <span class="bdot"></span><span class="hs-text">Checking the judge…</span>
+      </button>
+      <div id="saved" class="saved" aria-live="polite"></div>
+    </div>
+    <div class="top-right">
+      <div class="search-wrap">
+        <input type="search" id="settingsSearch" placeholder="Find a setting…" aria-label="Find a setting" autocomplete="off" spellcheck="false" />
+        <kbd class="search-kbd" title="Press / to search">/</kbd>
+        <div id="searchResults" class="search-results" role="listbox" hidden></div>
+      </div>
+      <div class="power" role="group" aria-label="Switches" data-search-label="On / off switches">
+        <label class="switch master" title="Everything: the judge, xrev and the post logger. Switching it back on restores the three as they were."><input type="checkbox" data-switch="all" /><span>All</span></label>
+        <label class="switch" title="AI filters and free rules"><input type="checkbox" data-switch="judge" /><span>Judge</span></label>
+        <label class="switch" title="Columns, split panel, mini player, hotkeys, quick block (changes when X reloads)"><input type="checkbox" data-switch="xrev" /><span>xrev</span></label>
+        <label class="switch" title="Tweet Grabber: keeps the posts X loads, to save them"><input type="checkbox" data-switch="grabber" /><span>Post logger</span></label>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav class="tabs" role="tablist" aria-label="Settings sections">
+      <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-tab="filters">Filters<span class="tab-count" id="filterCount"></span></button>
+      <button role="tab" data-tab="rules">Free Rules</button>
+      <button role="tab" data-tab="onpage">On X<span class="tab-dot warn" id="addonsBadge" hidden title="An add-on is also running from Tampermonkey"></span></button>
+      <button role="tab" data-tab="judge">AI Judge<span class="tab-dot" id="judgeBadge" hidden title="The judge needs attention"></span></button>
+      <button role="tab" data-tab="archive">Archive &amp; Tuning</button>
+    </nav>
+
+    <main>
+      <!-- One-time setup banner: shown on every tab while the bridge can't be started from the browser -->
+      <div id="setupBanner" class="setup-banner" hidden data-search-label="One-time setup: let Feed Firewall start the bridge" data-keywords="setup install enable autostart auto-start login log in start bridge not working">
+        <div class="sb-step">1</div>
+        <div class="sb-body">
+          <b class="sb-title">One step left: let Feed Firewall start its helper</b>
+          <p>Your browser only lets an extension start a program on your PC after you allow it once. Double-click <code>enable-autostart.cmd</code> in your Feed Firewall folder (next to the <code>extension</code> folder you loaded). After that the bridge starts automatically and logins work.</p>
+          <div class="sb-path" id="sbPathRow" hidden><code id="sbPath"></code><button type="button" id="sbCopy" class="ghost tiny">Copy path</button></div>
+          <div class="row sb-actions">
+            <button type="button" id="sbShowFolder" title="Opens extension details: click the folder path next to Source">Where is that folder?</button>
+            <button type="button" id="sbCheck" class="ghost">Check now</button>
+            <span class="sb-wait" id="sbWait"><span class="spin"></span><span id="sbWaitText">Waiting for the setup…</span></span>
+          </div>
+          <p class="muted small">Or double-click <code>start-bridge.cmd</code> once — it also registers auto-start automatically.</p>
+        </div>
+      </div>
+
+      <div id="reloadBar" class="msg warn reload-bar" hidden><span id="reloadText"></span><button type="button" id="reloadX" class="primary tiny">Reload X now</button></div>
+
+      <!-- ================================================= OVERVIEW -->
+      <section data-panel="overview">
+        <div class="sec-head">
+          <div>
+            <h2>Overview</h2>
+            <p class="muted small">Live health check, today's filtering activity, token usage, and full backup (including bundled xrev &amp; Post logger settings).</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <h3 class="h-inline">Health &amp; setup</h3>
+            <span class="grow"></span>
+            <button type="button" id="refreshChecklist" class="ghost tiny">Refresh</button>
+          </div>
+          <ul id="checklist" class="checklist"></ul>
+        </div>
+
+        <div class="stats" id="todayStats"></div>
+
+        <div class="pair-grid">
+          <div class="card">
+            <h3>Last 14 days</h3>
+            <div id="dayChart" class="daychart"></div>
+            <div class="legend">
+              <span><i class="lg judged"></i>judged</span>
+              <span><i class="lg filtered"></i>caught</span>
+            </div>
+            <p class="muted small" id="statusLine"></p>
+          </div>
+          <div class="card">
+            <h3>Daily token budget</h3>
+            <div class="token-meter" id="tokenMeter" data-search-label="Tokens used today (daily budget meter)" data-keywords="token counter budget usage today tokenizer estimate"></div>
+            <div class="field"><label>Most input tokens per day (0 = no limit)</label><input type="number" min="0" step="100000" data-path="dailyTokenBudget" /></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Backup &amp; restore</h3>
+          <p class="muted small">Saves all filters, thresholds, actions, free rules, custom models, learned examples, xrev &amp; Post logger settings, and optionally untouched blocked posts into one JSON file.</p>
+          <div class="stack-sm">
+            <label class="switch"><input type="checkbox" id="expIncludeBlocked" checked /><span>Include blocked posts I never unblocked or clicked</span></label>
+            <label class="switch"><input type="checkbox" id="expIncludeKeys" /><span>Include API keys in export (off by default for safety)</span></label>
+          </div>
+          <div class="row">
+            <button type="button" id="exportBackupBtn" class="primary">Export backup (.json)</button>
+            <button type="button" id="importBackupBtn">Import backup (.json)</button>
+            <input type="file" id="importBackupFile" accept=".json,application/json" hidden />
+          </div>
+          <div id="backupMsg" class="muted small" hidden></div>
+        </div>
+
+        <details class="card fold" id="bridgeLogFold" data-backend="bridge">
+          <summary>
+            <h3 class="h-inline">Recent bridge batches</h3>
+            <span class="grow"></span>
+            <span class="muted small">Diagnostics</span>
+          </summary>
+          <div class="fold-body">
+            <div class="row">
+              <span class="muted small">Last 20 calls handled by the local Subscription Bridge.</span>
+              <span class="grow"></span>
+              <button type="button" id="refreshOverviewLog" class="ghost tiny">Refresh</button>
+            </div>
+            <pre id="bridgeLog" class="out">The bridge log shows here while the local Subscription Bridge is running.</pre>
+          </div>
+        </details>
+      </section>
+
+      <!-- ================================================= AI JUDGE -->
+      <section data-panel="judge" hidden>
+        <div class="sec-head">
+          <div>
+            <h2>AI Judge</h2>
+            <p class="muted small">Choose which AI reads your feed, set throughput &amp; sampling, control what post details it sees, and test it on any post.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Judge backend</h3>
+          <div class="choice-grid" role="radiogroup" aria-label="Judge backend">
+            <label class="choice" data-choice="bridge"><input type="radio" name="backend" data-path="backend" value="bridge" />
+              <span class="choice-title">Subscription Bridge</span>
+              <span class="choice-desc">Your Claude, ChatGPT or Google plan, through their own programs on this PC.</span>
+              <span class="choice-foot"><span class="tag good">$0 API</span><span class="choice-state" data-state="bridge"></span></span>
+            </label>
+            <label class="choice" data-choice="jev"><input type="radio" name="backend" data-path="backend" value="jev" />
+              <span class="choice-title">Jev (TypeSafe)</span>
+              <span class="choice-desc">Fast yes/no decision model built for feed filtering. No local setup.</span>
+              <span class="choice-foot"><span class="tag">≈ $0.04 / 1M tok</span><span class="choice-state" data-state="jev"></span></span>
+            </label>
+            <label class="choice" data-choice="cfjev"><input type="radio" name="backend" data-path="backend" value="cfjev" />
+              <span class="choice-title">Jev via Cloudflare</span>
+              <span class="choice-desc">Same Jev model via Cloudflare Workers AI.</span>
+              <span class="choice-foot"><span class="tag">Workers AI</span><span class="choice-state" data-state="cfjev"></span></span>
+            </label>
+            <label class="choice" data-choice="anthropic"><input type="radio" name="backend" data-path="backend" value="anthropic" />
+              <span class="choice-title">Claude API</span>
+              <span class="choice-desc">Anthropic API key with structured output &amp; reasoning effort.</span>
+              <span class="choice-foot"><span class="tag">pay per token</span><span class="choice-state" data-state="anthropic"></span></span>
+            </label>
+            <label class="choice" data-choice="openai"><input type="radio" name="backend" data-path="backend" value="openai" />
+              <span class="choice-title">OpenAI-compatible</span>
+              <span class="choice-desc">OpenAI, Grok, Gemini, OpenRouter, Groq, or local Ollama / LM Studio.</span>
+              <span class="choice-foot"><span class="tag">varies · free local</span><span class="choice-state" data-state="openai"></span></span>
+            </label>
+            <label class="choice" data-choice="none"><input type="radio" name="backend" data-path="backend" value="none" />
+              <span class="choice-title">Rules only</span>
+              <span class="choice-desc">No AI calls — only the instant rules on the Free Rules tab.</span>
+              <span class="choice-foot"><span class="tag good">free</span><span class="choice-state" data-state="none"></span></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Subscription Bridge -->
+        <div class="card" data-backend="bridge">
+          <div class="card-head">
+            <h3>Subscription Bridge</h3>
+            <span class="tag good">$0 API · stateless batches</span>
+          </div>
+          <p class="muted small">Sends posts in small batches, several at once, each as a fresh call through your existing subscription CLI — nothing accumulates in context or chat history.</p>
+
+          <div class="server-strip" id="bridgeServer" data-search-label="Bridge server: start, stop, status" data-keywords="bridge server start stop running restart status port">
+            <span class="bdot" id="bsDot"></span>
+            <div class="ss-text">
+              <b id="bsTitle">Checking the bridge…</b>
+              <span id="bsDetail" class="muted small"></span>
+            </div>
+            <div class="ss-actions">
+              <button type="button" id="startBridge" class="primary">Start</button>
+              <button type="button" id="restartBridge" class="primary" hidden>Restart</button>
+              <button type="button" id="stopBridge" class="danger">Stop</button>
+              <button type="button" id="refreshBridge" class="ghost">Refresh</button>
+            </div>
+          </div>
+
+          <div class="autostart-strip" id="autostartBox" data-search-label="Auto-start the bridge from the extension" data-keywords="autostart auto-start launch native messaging host startup automatically idle stop">
+            <div class="row">
+              <span class="bdot" id="asDot"></span>
+              <span id="asText" class="small strong">Checking auto-start…</span>
+              <span class="grow"></span>
+              <div class="as-actions" id="asActions"></div>
+            </div>
+            <div id="asHelp" class="muted small" hidden></div>
+            <div class="row as-controls">
+              <label class="switch" data-keywords="autostart auto-start automatically launch"><input type="checkbox" data-path="bridge.autoStart" /><span>Start bridge automatically when needed</span></label>
+              <span class="grow"></span>
+              <label class="inline-field" for="idleStop" data-keywords="idle stop shutdown timeout autostart">
+                <span class="muted small">Auto-stop after idle:</span>
+                <select id="idleStop" data-path="bridge.idleStopMin" data-num="1">
+                  <option value="0">Never</option>
+                  <option value="15">15 min</option>
+                  <option value="30">30 min</option>
+                  <option value="60">1 hour</option>
+                  <option value="120">2 hours</option>
+                  <option value="240">4 hours</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div id="bridgeMsg" class="msg" hidden></div>
+
+          <div class="field">
+            <label>Primary subscription</label>
+            <div class="seg" role="radiogroup" aria-label="Primary subscription">
+              <label class="seg-opt"><input type="radio" name="bridgeProvider" data-path="bridge.provider" value="auto" /><span>Auto (first logged-in)</span></label>
+              <label class="seg-opt"><input type="radio" name="bridgeProvider" data-path="bridge.provider" value="claude" /><span>Claude</span></label>
+              <label class="seg-opt"><input type="radio" name="bridgeProvider" data-path="bridge.provider" value="codex" /><span>ChatGPT / Codex</span></label>
+              <label class="seg-opt"><input type="radio" name="bridgeProvider" data-path="bridge.provider" value="agy" /><span>Antigravity</span></label>
+              <label class="seg-opt" title="Google serves this program to company accounts only since June 2026. Use Antigravity instead."><input type="radio" name="bridgeProvider" data-path="bridge.provider" value="gemini" /><span>Gemini CLI</span></label>
+            </div>
+            <p class="muted small" id="providerHint"></p>
+          </div>
+
+          <!-- Unified subscription cards: all model & effort selectors remain accessible even when non-primary -->
+          <div class="prov-grid">
+            <div class="prov-card" data-prov="claude">
+              <div class="prov-head">
+                <span class="bdot" data-dot="claude"></span>
+                <div class="prov-title-wrap">
+                  <h4>Claude <span class="in-use-tag" data-active-tag="claude" hidden>In use</span></h4>
+                  <span class="muted small" data-login-detail="claude">Checking…</span>
+                </div>
+                <div class="prov-acts">
+                  <button type="button" class="tiny" data-login-btn="claude">Log in</button>
+                </div>
+              </div>
+              <div class="field"><label>Model</label><select data-path="bridge.claudeModel" data-catalog="bridge.claude"></select></div>
+              <div class="field">
+                <label>Reasoning effort</label>
+                <div class="seg" data-effort-group="bridge.claudeEffort" role="radiogroup" aria-label="Claude reasoning effort"></div>
+                <p class="muted small" data-hint-for="bridge.claudeEffort"></p>
+              </div>
+              <div class="prov-foot">
+                <label class="switch small-sw" data-keywords="never use disable claude backup"><input type="checkbox" data-allow-prov="claude" /><span>"Auto" may pick this one, as judge or as backup</span></label>
+              </div>
+            </div>
+
+            <div class="prov-card" data-prov="codex">
+              <div class="prov-head">
+                <span class="bdot" data-dot="codex"></span>
+                <div class="prov-title-wrap">
+                  <h4>ChatGPT / Codex <span class="in-use-tag" data-active-tag="codex" hidden>In use</span></h4>
+                  <span class="muted small" data-login-detail="codex">Checking…</span>
+                </div>
+                <div class="prov-acts">
+                  <button type="button" class="tiny" data-login-btn="codex">Log in</button>
+                </div>
+              </div>
+              <div class="field"><label>Model</label><select data-path="bridge.codexModel" data-catalog="bridge.codex"></select></div>
+              <div class="field">
+                <label>Reasoning effort</label>
+                <div class="seg" data-effort-group="bridge.codexEffort" role="radiogroup" aria-label="Codex reasoning effort"></div>
+                <p class="muted small" data-hint-for="bridge.codexEffort"></p>
+              </div>
+              <label class="switch" data-keywords="fast speed priority tier codex chatgpt"><input type="checkbox" data-path="bridge.codexFast" id="codexFast" /><span>Fast mode <span class="muted small" id="codexFastNote"></span></span></label>
+              <p class="muted small" id="codexDefaults"></p>
+              <div class="prov-foot">
+                <label class="switch small-sw" data-keywords="never use disable codex chatgpt backup"><input type="checkbox" data-allow-prov="codex" /><span>"Auto" may pick this one, as judge or as backup</span></label>
+              </div>
+            </div>
+
+            <div class="prov-card" data-prov="agy">
+              <div class="prov-head">
+                <span class="bdot" data-dot="agy"></span>
+                <div class="prov-title-wrap">
+                  <h4>Google Antigravity <span class="in-use-tag" data-active-tag="agy" hidden>In use</span></h4>
+                  <span class="muted small" data-login-detail="agy">Checking…</span>
+                </div>
+                <div class="prov-acts">
+                  <button type="button" class="tiny" data-login-btn="agy">Log in</button>
+                </div>
+              </div>
+              <div class="field"><label>Model</label><select data-path="bridge.agyModel" data-catalog="bridge.agy"></select></div>
+              <p class="muted small">Judges from the text only: its program takes no pictures.</p>
+              <div class="prov-foot">
+                <label class="switch small-sw" data-keywords="never use disable antigravity agy backup"><input type="checkbox" data-allow-prov="agy" /><span>"Auto" may pick this one, as judge or as backup</span></label>
+              </div>
+            </div>
+
+            <div class="prov-card" data-prov="gemini">
+              <div class="prov-head">
+                <span class="bdot" data-dot="gemini"></span>
+                <div class="prov-title-wrap">
+                  <h4>Gemini CLI <span class="in-use-tag" data-active-tag="gemini" hidden>In use</span></h4>
+                  <span class="muted small" data-login-detail="gemini">Checking…</span>
+                </div>
+                <div class="prov-acts">
+                  <button type="button" class="tiny" data-login-btn="gemini">Log in</button>
+                </div>
+              </div>
+              <div class="field"><label>Model</label><select data-path="bridge.geminiModel" data-catalog="bridge.gemini"></select></div>
+              <p class="muted small">Google serves this program to company accounts only since June 2026. For a personal Google plan, use Antigravity.</p>
+              <div class="prov-foot">
+                <label class="switch small-sw" data-keywords="never use disable gemini backup"><input type="checkbox" data-allow-prov="gemini" /><span>"Auto" may pick this one, as judge or as backup</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="plain-sec">
+            <h4>Batch size &amp; bridge address</h4>
+            <div class="adv-body">
+              <div class="grid2">
+                <div class="field"><label>Posts per call <span class="muted small">(0 = automatic: Claude 4, ChatGPT 8, others 16)</span></label><input type="number" min="0" max="30" data-path="bridge.batchSize" /></div>
+                <div class="field"><label>Bridge server URL</label><input type="url" data-path="bridge.baseUrl" placeholder="http://localhost:4310" /></div>
+              </div>
+              <p class="muted small">Extension ID (for manual setup): <code id="extId">…</code> <button type="button" class="ghost tiny" id="copyExtId">Copy</button></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Jev -->
+        <div class="card" data-backend="jev">
+          <h3>Jev (TypeSafe)</h3>
+          <p class="muted small">Get a key at <a href="https://console.typesafe.ai/keys" target="_blank" rel="noopener">console.typesafe.ai/keys</a>. All active filters share one yes/no request per post.</p>
+          <div class="field"><label>API key</label><div class="secret"><input type="password" data-path="jev.apiKey" autocomplete="off" spellcheck="false" placeholder="ts-…" /><button type="button" class="reveal">Show</button></div></div>
+          <div class="grid2">
+            <div class="field"><label>Model</label><select data-path="jev.model" data-catalog="jev"></select></div>
+            <div class="field"><label>API base URL</label><input type="url" data-path="jev.baseUrl" /></div>
+          </div>
+        </div>
+
+        <!-- Cloudflare Jev -->
+        <div class="card" data-backend="cfjev">
+          <h3>Jev via Cloudflare</h3>
+          <p class="muted small">Create an API token with Workers AI permission in the Cloudflare dashboard.</p>
+          <div class="grid2">
+            <div class="field"><label>Account ID</label><input type="text" data-path="cfjev.accountId" spellcheck="false" /></div>
+            <div class="field"><label>Model</label><select data-path="cfjev.model" data-catalog="cfjev"></select></div>
+          </div>
+          <div class="field"><label>API token</label><div class="secret"><input type="password" data-path="cfjev.apiToken" autocomplete="off" spellcheck="false" /><button type="button" class="reveal">Show</button></div></div>
+        </div>
+
+        <!-- Claude API -->
+        <div class="card" data-backend="anthropic">
+          <h3>Claude API</h3>
+          <p class="muted small">Get a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. Cost estimates assume ~350 input and ~60 output tokens per post at low effort.</p>
+          <div class="field"><label>API key</label><div class="secret"><input type="password" data-path="anthropic.apiKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" /><button type="button" class="reveal">Show</button></div></div>
+          <div class="field"><label>Model</label><select data-path="anthropic.model" data-catalog="anthropic" id="anthropicModel"></select></div>
+          <div class="field">
+            <label>Reasoning effort</label>
+            <div class="seg" data-effort-group="anthropic.effort" role="radiogroup" aria-label="Claude API reasoning effort"></div>
+            <p class="muted small" data-hint-for="anthropic.effort"></p>
+          </div>
+        </div>
+
+        <!-- OpenAI-compatible -->
+        <div class="card" data-backend="openai">
+          <h3>OpenAI-compatible API</h3>
+          <p class="muted small">Pick a provider preset or paste any OpenAI-compatible endpoint (OpenAI, Grok, Gemini, OpenRouter, Groq, Ollama, LM Studio).</p>
+          <div class="grid2">
+            <div class="field"><label>Provider preset</label><select id="openaiPreset"></select></div>
+            <div class="field"><label>Base URL</label><input type="url" data-path="openai.baseUrl" id="openaiBase" /></div>
+          </div>
+          <div class="field"><label>Model</label><select data-path="openai.model" data-catalog="openai"></select></div>
+          <div class="field">
+            <label>Reasoning effort (reasoning models only)</label>
+            <div class="seg" data-effort-group="openai.reasoningEffort" role="radiogroup" aria-label="OpenAI reasoning effort"></div>
+            <p class="muted small" data-hint-for="openai.reasoningEffort"></p>
+          </div>
+          <div class="field"><label>API key (leave blank for local servers)</label><div class="secret"><input type="password" data-path="openai.apiKey" autocomplete="off" spellcheck="false" /><button type="button" class="reveal">Show</button></div></div>
+          <div class="plain-sec">
+            <h4>Own price and extra request JSON</h4>
+            <div class="adv-body">
+              <div class="grid2">
+                <div class="field"><label>$ per 1M input tokens <span class="muted small">(0 = the list price)</span></label><input type="number" step="0.001" min="0" data-path="openai.inPerM" /></div>
+                <div class="field"><label>$ per 1M output tokens</label><input type="number" step="0.001" min="0" data-path="openai.outPerM" /></div>
+              </div>
+              <div class="field"><label>Extra request JSON (optional)</label><input type="text" data-path="openai.extraBody" placeholder='{"top_p":0.9}' spellcheck="false" /></div>
+            </div>
+          </div>
+          <p class="muted small" id="permNote"></p>
+        </div>
+
+        <!-- Rules only -->
+        <div class="card" data-backend="none">
+          <h3>Rules only (no AI)</h3>
+          <p class="muted small">Zero API calls and zero cost. Posts are filtered exclusively by the instant rules on the Free Rules tab.</p>
+          <div class="row"><button type="button" class="primary" data-goto="rules">Open Free Rules</button></div>
+        </div>
+
+        <!-- Run backup model -->
+        <div class="card" id="backupCard" data-hide-backend="none" data-search-label="Run backup model" data-keywords="limit usage rate limit quota failover backup fallback switch fastest model second judge">
+          <label class="switch big"><input type="checkbox" data-path="backup.on" /><span>Run backup model</span></label>
+          <p class="muted small">Judges your posts while the main judge is at its usage limit or doesn't answer. Any model from any provider works. Off: judging pauses and a notice on X asks you.</p>
+          <div id="limitNow" class="msg warn" hidden></div>
+          <div class="field">
+            <label for="backupModel">Backup model</label>
+            <div class="model-row"><select id="backupModel"></select><button type="button" id="tryBackup">Try it now</button></div>
+            <p class="muted small" id="backupNote"></p>
+          </div>
+          <div class="grid2" id="backupKeys" hidden></div>
+          <div class="msg" id="backupMsgTry" hidden></div>
+          <label class="switch" data-keywords="notice notification toast popup limit"><input type="checkbox" data-path="bridge.limitNotice" /><span>Tell me on X when a usage limit is hit</span></label>
+        </div>
+
+        <!-- Throughput & sampling (applies across AI backends) -->
+        <div class="card" id="throughputCard" data-hide-backend="none" data-search-label="Parallel judge calls & model temperature" data-keywords="concurrency parallel calls simultaneous temperature sampling randomness deterministic">
+          <div class="card-head">
+            <h3>Throughput &amp; sampling</h3>
+            <span class="muted small">Parallelism and custom sampling temperature</span>
+          </div>
+          <div class="grid2 align-center">
+            <div class="field" data-keywords="concurrency parallel simultaneous requests threads">
+              <label>Parallel judge calls <span class="muted small">(0 = auto: Bridge 4, Jev 8, APIs 6)</span></label>
+              <input type="number" min="0" max="32" data-path="concurrency" />
+            </div>
+            <div class="field" data-keywords="temperature sampling randomness creativity deterministic">
+              <label class="switch"><input type="checkbox" data-path="sampling.useTemperature" /><span>Custom model temperature</span></label>
+              <div class="slider" id="tempSliderWrap">
+                <input type="range" min="0" max="1" step="0.05" data-path="sampling.temperature" aria-label="Model temperature" />
+                <output data-out="sampling.temperature"></output>
+              </div>
+            </div>
+          </div>
+          <p class="muted small" id="tempNote">Custom temperature is sent to OpenAI-compatible endpoints and Claude API (when thinking is off). CLI bridges and Jev manage their own sampling.</p>
+        </div>
+
+        <!-- What the judge sees -->
+        <div class="card" data-hide-backend="none" id="judgeSeesCard" data-search-label="What the judge sees (post fields & pictures)" data-keywords="post text metadata only country likes reposts quotes replies views handle bio type original reply quote pictures images vision">
+          <div class="card-head"><h3>What the judge sees</h3><span class="muted small">Which post details and pictures go to the AI</span></div>
+          <div class="fold-body">
+            <div class="sees">
+              <div class="sees-opts">
+                <div class="sees-group">
+                  <div class="sees-title">Post content</div>
+                  <label class="switch" data-keywords="text words content metadata only"><input type="checkbox" data-path="context.includeText" /><span>Post text <span class="muted small">(off = judge from metadata only)</span></span></label>
+                  <label class="switch" data-keywords="original reply quote repost organic type"><input type="checkbox" data-path="context.includeType" /><span>Post type (original, reply, quote, or repost)</span></label>
+                  <label class="switch" data-keywords="quote tweet quoted post"><input type="checkbox" data-path="context.includeQuote" /><span>Quoted post (text &amp; attachments)</span></label>
+                  <label class="switch" data-keywords="images video media alt text attachments"><input type="checkbox" data-path="context.includeMedia" /><span>Attachment descriptions &amp; alt text</span></label>
+                  <label class="switch" data-keywords="link preview card url"><input type="checkbox" data-path="context.includeCard" /><span>Link preview (title &amp; site)</span></label>
+                </div>
+
+                <div class="sees-group">
+                  <div class="sees-title">Author context</div>
+                  <label class="switch"><input type="checkbox" data-path="context.includeHandle" /><span>Name and @handle</span></label>
+                  <label class="switch" data-keywords="check mark verified blue gold yellow grey gray business government"><input type="checkbox" data-path="context.includeChecks" /><span>Verification check mark (blue / gold / grey)</span></label>
+                  <label class="switch"><input type="checkbox" data-path="context.includeAccountMeta" /><span>Followers, join date, affiliate badge &amp; follow status</span></label>
+                  <label class="switch"><input type="checkbox" data-path="context.includeBio" /><span>Author bio</span></label>
+                  <label class="switch" data-keywords="country region location xposed x-posed flag"><input type="checkbox" data-path="context.includeCountry" /><span>Account country / region</span></label>
+                  <p class="muted small sees-sub" id="countrySourceHint"></p>
+                </div>
+
+                <div class="sees-group">
+                  <div class="sees-title">Engagement counts</div>
+                  <label class="switch" data-keywords="likes retweets reposts quotes replies views bookmarks engagement counts numbers"><input type="checkbox" data-path="context.includeCounts" /><span>Include engagement numbers</span></label>
+                  <div class="chips sees-sub" id="countKinds">
+                    <label class="chip-check"><input type="checkbox" data-path="context.counts.likes" /><span>Likes</span></label>
+                    <label class="chip-check"><input type="checkbox" data-path="context.counts.reposts" /><span>Reposts</span></label>
+                    <label class="chip-check"><input type="checkbox" data-path="context.counts.quotes" /><span>Quotes</span></label>
+                    <label class="chip-check"><input type="checkbox" data-path="context.counts.replies" /><span>Replies</span></label>
+                    <label class="chip-check"><input type="checkbox" data-path="context.counts.views" /><span>Views</span></label>
+                    <label class="chip-check"><input type="checkbox" data-path="context.counts.bookmarks" /><span>Bookmarks</span></label>
+                  </div>
+                </div>
+
+                <div class="sees-group" id="judgePictures">
+                  <div class="sees-title">Pictures (vision)</div>
+                  <label class="switch" data-keywords="images pictures photos send images vision memes screenshots"><input type="checkbox" data-path="context.images" /><span>Send pictures to the judge <span class="muted small">(catches memes &amp; screenshots; uses more tokens)</span></span></label>
+                  <div id="picOpts" class="pic-opts">
+                    <label class="switch" data-keywords="video first frame thumbnail gif"><input type="checkbox" data-path="context.frames" /><span>Include video &amp; GIF preview stills</span></label>
+                    <div class="grid2">
+                      <div class="field"><label>Max pictures per post</label>
+                        <div class="slider"><input type="range" min="1" max="4" step="1" data-path="context.imgPerPost" /><output data-out="context.imgPerPost"></output></div>
+                      </div>
+                      <div class="field"><label>Max image size (longest side)</label>
+                        <div class="slider"><input type="range" min="128" max="1024" step="32" data-path="context.imgSide" /><output data-out="context.imgSide"></output></div>
+                      </div>
+                    </div>
+                    <p class="muted small" id="picNote"></p>
+                    <div class="plain-sec">
+                      <h4>How pictures are fetched &amp; encoded</h4>
+                      <div class="adv-body">
+                        <div class="grid2">
+                          <div class="field"><label>Size downloaded from X</label>
+                            <select data-path="context.imgSource">
+                              <option value="360x360">Small (360 px · ~15 KB)</option>
+                              <option value="small">Standard (680 px · ~50 KB)</option>
+                              <option value="medium">Large (1200 px · ~150 KB)</option>
+                            </select>
+                          </div>
+                          <div class="field"><label>Compression quality</label>
+                            <div class="slider"><input type="range" min="30" max="95" step="5" data-path="context.imgQuality" /><output data-out="context.imgQuality"></output></div>
+                          </div>
+                        </div>
+                        <div class="grid2">
+                          <div class="field" data-keywords="webp jpg png download picture format">
+                            <label>Format requested from X</label>
+                            <select data-path="context.imgFetchFormat">
+                              <option value="webp">WebP (smallest download)</option>
+                              <option value="jpg">JPEG</option>
+                              <option value="png">PNG</option>
+                            </select>
+                          </div>
+                          <div class="field" data-keywords="jpeg webp png upload encode picture format">
+                            <label>Format sent to judge</label>
+                            <select data-path="context.imgFormat">
+                              <option value="jpeg">JPEG (widest support)</option>
+                              <option value="webp">WebP (smaller payload)</option>
+                              <option value="png">PNG (lossless)</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="field"><label>Claude API / OpenAI-compatible image delivery</label>
+                          <select data-path="context.imgVia">
+                            <option value="local">Shrink on this PC and send</option>
+                            <option value="link">Send image URL only (provider downloads it)</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sees-preview">
+                <div class="row"><span class="muted small">Live preview for a sample post</span><span class="grow"></span><span class="tok" id="seesTokens"></span></div>
+                <pre id="seesPreview" class="out"></pre>
+                <p class="muted small" id="seesTokenNote"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unified Test a post card -->
+        <div class="card" data-hide-backend="none" id="testJudgeCard" data-search-label="Test the judge / try a post" data-keywords="test check judge try post verify sample">
+          <div class="card-head"><h3>Test the judge</h3><span class="muted small">Try it on a sample post</span></div>
+          <div class="fold-body">
+            <div class="grid2">
+              <div class="field"><label>Author handle</label><input type="text" id="tryHandle" value="clipfarm_daily" /></div>
+              <div class="field"><label>Followers</label><input type="number" id="tryFollowers" value="48000" /></div>
+            </div>
+            <div class="field"><label>Post text</label><textarea id="tryText" rows="3">NO WAY he actually did this in the middle of the mall 😭😭 wait for the end #viral #fyp</textarea></div>
+            <div class="row">
+              <label class="switch"><input type="checkbox" id="tryVideo" checked /><span>Has a video</span></label>
+              <span class="grow"></span>
+              <span class="muted small" id="checkHint"></span>
+              <button type="button" id="tryRun" class="primary">Run test post</button>
+            </div>
+            <pre id="tryOut" class="out" hidden></pre>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ================================================= FILTERS -->
+      <section data-panel="filters" hidden>
+        <div class="sec-head">
+          <div>
+            <h2>Filters</h2>
+            <p class="muted small">What the AI judge looks for, how close calls behave, and which timelines get filtered.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <form class="quick" id="quickForm" data-search-label="Don't show me… (add a filter in your own words)" data-keywords="add filter new prompt quick plain words hide custom">
+            <label for="quickText">Don't show me…</label>
+            <div class="quick-row">
+              <input type="text" id="quickText" maxlength="300" autocomplete="off" placeholder="crypto shilling · reposts · @someone · &quot;airdrop&quot;" />
+              <button type="submit" class="primary">Add</button>
+              <button type="button" id="addFilter" title="Create a blank yes/no AI filter">+ Custom filter</button>
+            </div>
+            <p class="muted small" id="quickHint"></p>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="bulk-bar">
+            <div class="bulk-item" data-search-label="When a post is caught (one action for all filters)" data-keywords="same action all filters link hide blur stamp collapse label">
+              <label for="allAct" class="strong">When a post is caught</label>
+              <select id="allAct" class="act">
+                <option value="hide">Hide</option>
+                <option value="collapse">Collapse</option>
+                <option value="stamp">SLOP stamp</option>
+                <option value="blur_stamp">Blur + stamp</option>
+                <option value="blur">Blur</option>
+                <option value="label">Label only</option>
+                <option value="each">Different per filter</option>
+              </select>
+            </div>
+            <div class="bulk-sep"></div>
+            <div class="bulk-item" data-search-label="Same sensitivity for all filters" data-keywords="threshold sensitivity sliders link">
+              <label class="switch"><input type="checkbox" id="linkThresholds" /><span>Same sensitivity for all</span></label>
+              <div class="fc-thr all-thr" id="allThrRow" hidden>
+                <input type="range" id="allThr" min="0.05" max="0.99" step="0.01" aria-label="Threshold for all filters" />
+                <output id="allThrOut"></output>
+              </div>
+            </div>
+            <span class="grow"></span>
+            <details class="more" data-search-label="Filter view (Grid / List), expand, collapse, import, export, reset">
+              <summary>More</summary>
+              <div class="more-menu">
+                <div class="seg seg-tiny" role="radiogroup" aria-label="Filter card view">
+                  <label class="seg-opt"><input type="radio" name="filterView" data-path="ui.filterView" value="grid" /><span>Grid</span></label>
+                  <label class="seg-opt"><input type="radio" name="filterView" data-path="ui.filterView" value="list" /><span>List</span></label>
+                </div>
+                <button type="button" id="expandFilters" class="ghost">Expand all</button>
+                <button type="button" id="collapseFilters" class="ghost">Collapse all</button>
+                <button type="button" id="importFiltersBtn" class="ghost">Import filters…</button>
+                <button type="button" id="exportFiltersBtn" class="ghost">Export filters</button>
+                <button type="button" id="resetFilters" class="danger ghost">Replace with the starter set</button>
+              </div>
+            </details>
+            <input type="file" id="importFiltersFile" accept=".json,application/json" hidden />
+          </div>
+
+          <div id="actNote" class="msg warn row" hidden></div>
+
+          <div id="filterList" class="filter-list grid"></div>
+        </div>
+
+        <!-- Restored Near misses (softBand) -->
+        <div class="card" id="nearMissCard" data-search-label="Near misses (collapse borderline posts just below Hide threshold)" data-keywords="near misses softband soft band borderline margin collapse threshold">
+          <div class="card-head">
+            <h3>Near misses</h3>
+            <span class="muted small">Collapse borderline posts instead of letting them straight through</span>
+          </div>
+          <div class="field">
+            <label>Margin below a <b>Hide</b> filter's threshold to collapse as a near miss <span class="muted small">(0 = off)</span></label>
+            <div class="slider">
+              <input type="range" min="0" max="0.30" step="0.01" data-path="softBand" />
+              <output data-out="softBand"></output>
+            </div>
+          </div>
+          <p class="muted small">Example: at <b>10%</b>, a Hide filter set to 70% hides posts ≥ 70% and collapses posts between 60% and 69% into a one-line bar.</p>
+        </div>
+
+        <!-- Pangram AI-written text detector (moved from AI Judge to Filters) -->
+        <div class="card" id="pangramFold" data-search-label="Pangram AI-written text detector" data-keywords="pangram ai written generated text detector key">
+          <div class="card-head">
+            <h3>AI-written text detector (Pangram, optional)</h3>
+            <span class="tag" id="pangramStateTag">Off</span>
+          </div>
+          <div class="fold-body">
+            <p class="muted small">Specialized paid API detector for AI-written posts (only posts over the minimum word count are sent). Key from <a href="https://www.pangram.com" target="_blank" rel="noopener">pangram.com</a>.</p>
+            <label class="switch"><input type="checkbox" data-path="pangram.enabled" /><span>Enable Pangram detector</span></label>
+            <div class="field"><label>API key</label><div class="secret"><input type="password" data-path="pangram.apiKey" autocomplete="off" spellcheck="false" /><button type="button" class="reveal">Show</button></div></div>
+            <div class="grid3">
+              <div class="field"><label>Minimum words</label><input type="number" min="0" data-path="pangram.minWords" /></div>
+              <div class="field"><label>Threshold (0–1)</label><input type="number" min="0" max="1" step="0.05" data-path="pangram.threshold" /></div>
+              <div class="field"><label>Action</label>
+                <select data-path="pangram.action">
+                  <option value="hide">Hide completely</option>
+                  <option value="collapse">Collapse bar</option>
+                  <option value="stamp">Red SLOP stamp</option>
+                  <option value="blur_stamp">Blur + SLOP stamp</option>
+                  <option value="blur">Blur post</option>
+                  <option value="label">Label only</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="scopesCard" data-search-label="Active timelines (where AI Filters & Free Rules run)" data-keywords="where filters run timelines scopes home following replies search explore lists profiles bookmarks">
+          <div class="row">
+            <h3 class="h-inline">Active timelines</h3>
+            <span class="muted small">Where AI Filters &amp; Free Rules run</span>
+            <span class="grow"></span>
+            <button type="button" class="ghost tiny" id="scopesAll">Select all</button>
+            <button type="button" class="ghost tiny" id="scopesDefault">Reset defaults</button>
+          </div>
+          <div id="scopeList" class="checks"></div>
+        </div>
+
+      </section>
+
+      <!-- ================================================= FREE RULES -->
+      <section data-panel="rules" hidden>
+        <div class="sec-head">
+          <div>
+            <h2>Free Rules</h2>
+            <p class="muted small">Instant deterministic rules (unifying Feed Firewall &amp; xrev feed rules) that run before the AI judge at zero token cost.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row scope-strip">
+            <span class="small"><b>Active timelines:</b> <span id="rulesScopeSummary" class="muted"></span></span>
+            <span class="grow"></span>
+            <button type="button" class="ghost tiny" data-goto="where">Edit timelines</button>
+          </div>
+          <div id="rulesReplyScopeWarn" class="msg warn" hidden></div>
+          <div class="plain-sec">
+            <div class="grid2 align-center">
+              <div class="stack-sm">
+                <label class="switch big"><input type="checkbox" data-path="rules.protectFollowing" /><span>Never filter accounts I follow</span></label>
+                <label class="switch small-sw sees-sub" id="kwOnFollowedRow" data-keywords="muted words keywords followed following override"><input type="checkbox" data-path="rules.keywordsOnFollowed" /><span>Muted words still apply to accounts I follow</span></label>
+              </div>
+              <div class="field">
+                <label>Default action for rules</label>
+                <select data-path="rules.action">
+                  <option value="hide">Hide completely (remove before render)</option>
+                  <option value="collapse">Collapse to bar</option>
+                  <option value="stamp">Red SLOP stamp</option>
+                  <option value="blur_stamp">Blur + Red SLOP stamp</option>
+                  <option value="blur">Blur post</option>
+                  <option value="label">Label only</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Ads, shelves, brands &amp; reposts</h3>
+          <div class="rule-list">
+            <div class="rule-row"><label class="switch"><input type="checkbox" data-path="rules.hidePromoted" /><span>Promoted posts (ads)</span></label><select class="rule-act" data-path="rules.actions.promoted" aria-label="Action for promoted posts"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row" data-keywords="who to follow discover more suggestion shelves carousels modules"><label class="switch"><input type="checkbox" data-path="rules.hideModules" /><span>Suggestion shelves <span class="muted small">(Who to follow, Discover more, topic carousels)</span></span></label><span class="tag">Removed before render</span></div>
+            <div class="rule-row" data-keywords="social context someone liked follows topic injection recommended"><label class="switch"><input type="checkbox" data-path="rules.hideSocialInjected" /><span>Unfollowed social &amp; topic injections <span class="muted small">("Someone liked / follows" recommendations)</span></span></label><select class="rule-act" data-path="rules.actions.social" aria-label="Action for social injections"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row" data-keywords="brand company business gold check organization corporate"><label class="switch"><input type="checkbox" data-path="rules.hideOrgAccounts" /><span>Organization accounts <span class="muted small">(gold check: companies &amp; brands)</span></span></label><select class="rule-act" data-path="rules.actions.org" aria-label="Action for organization accounts"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row" data-keywords="affiliate badge company staff employee openai microsoft anthropic nvidia google brand"><label class="switch"><input type="checkbox" data-path="rules.hideAffiliates" /><span>Accounts with an organization's affiliate badge <span class="muted small">(e.g. staff of @OpenAI, @Google)</span></span></label><select class="rule-act" data-path="rules.actions.affiliate" aria-label="Action for affiliate badge accounts"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="field sees-sub" id="affiliateOrgsRow"><label>Only these organizations (one per line; blank = any affiliate badge)</label><textarea rows="3" data-list="rules.affiliateOrgs" placeholder="OpenAI&#10;Microsoft&#10;Anthropic&#10;Google"></textarea></div>
+            <div class="rule-row"><label class="switch"><input type="checkbox" data-path="rules.hideReposts" /><span>Reposts</span></label><select class="rule-act" data-path="rules.actions.repost" aria-label="Action for reposts"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Spam, low-signal, ratios &amp; media</h3>
+          <div class="rule-list">
+            <div class="rule-row" data-keywords="stolen reupload re-upload reuploaded viral video mark stamp"><label class="switch"><input type="checkbox" data-path="rules.hideStolenVideos" /><span>Re-uploaded viral videos from paid-check accounts I don't follow <span class="muted small">(stamp names the original creator)</span></span></label><select class="rule-act" data-path="rules.actions.stolen" aria-label="Action for re-uploaded videos"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row" data-keywords="sensitive nsfw nudity porn gore adult media flag"><label class="switch"><input type="checkbox" data-path="rules.hideSensitive" /><span>Media X marks as sensitive <span class="muted small">(nudity, gore — read before xrev unblur)</span></span></label><select class="rule-act" data-path="rules.actions.sensitive" aria-label="Action for sensitive media"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row"><label class="switch"><input type="checkbox" data-path="rules.hideVideos" /><span>All posts with video or GIFs</span></label><select class="rule-act" data-path="rules.actions.video" aria-label="Action for video posts"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row"><label class="switch"><input type="checkbox" data-path="rules.blueReplyFarm" /><span>Replies from unfollowed paid-check accounts with fewer than <input type="number" min="0" class="inline" data-path="rules.blueReplyMaxFollowers" aria-label="Follower count" /> followers</span></label><select class="rule-act" data-path="rules.actions.blueReply" aria-label="Action for blue reply farms"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row" data-keywords="ratio ratioed replies vs likes ragebait"><label class="switch"><input type="checkbox" data-path="rules.hideRatio" /><span>Ratioed posts: replies more than <input type="number" min="1" step="0.5" class="inline narrow" data-path="rules.ratioFactor" aria-label="Replies-to-likes ratio" /> × likes, with at least <input type="number" min="1" class="inline narrow" data-path="rules.ratioMinReplies" aria-label="Minimum replies" /> replies</span></label><select class="rule-act" data-path="rules.actions.ratio" aria-label="Action for ratioed posts"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row" data-keywords="engagement bait phrases like if rt if comment below agree thoughts"><label class="switch"><input type="checkbox" data-path="rules.hideBaitPhrases" /><span>Common engagement-bait phrases <span class="muted small">("like if", "rt if", "comment below", "agree?"…)</span></span></label><select class="rule-act" data-path="rules.actions.bait" aria-label="Action for engagement-bait phrases"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="field sees-sub" id="baitPhrasesRow">
+              <div class="field-head">
+                <label>Bait phrases (one per line)</label>
+                <button type="button" id="resetBaitPhrases" class="ghost tiny">Reset default phrases</button>
+              </div>
+              <textarea rows="3" data-list="rules.baitPhrases"></textarea>
+            </div>
+            <div class="rule-row" data-keywords="young new account age days"><div class="rule-inline"><span>Accounts younger than</span><input type="number" min="0" class="inline" data-path="rules.minAccountAgeDays" aria-label="Minimum account age in days" /><span>days <span class="muted small">(0 = off)</span></span></div><select class="rule-act" data-path="rules.actions.young" aria-label="Action for young accounts"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row" data-keywords="minimum followers small accounts"><div class="rule-inline"><span>Accounts with fewer than</span><input type="number" min="0" class="inline" data-path="rules.minFollowers" aria-label="Minimum followers" /><span>followers <span class="muted small">(0 = off)</span></span></div><select class="rule-act" data-path="rules.actions.followers" aria-label="Action for low follower accounts"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row" data-keywords="language filter keep only english codes lang"><div class="rule-inline"><span>Keep only these languages:</span><input type="text" class="inline-text" data-path="rules.allowedLangs" placeholder="en, de (blank = all)" aria-label="Allowed language codes" /><span class="muted small">(skips short &lt;15-letter posts)</span></div><select class="rule-act" data-path="rules.actions.lang" aria-label="Action for other languages"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Allow / block lists &amp; muted words</h3>
+          <div class="grid2">
+            <div class="field">
+              <div class="field-head"><label>Never filter (@handles, one per line)</label></div>
+              <textarea rows="4" data-list="rules.allow" placeholder="@someone"></textarea>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label>Always catch (@handles, one per line)</label>
+                <select class="rule-act" data-path="rules.actions.block" aria-label="Action for blocked handles"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select>
+              </div>
+              <textarea rows="4" data-list="rules.block" placeholder="@someone"></textarea>
+            </div>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label>Muted words &amp; phrases (one per line; <code>/regex/</code> supported)</label>
+              <select class="rule-act" data-path="rules.actions.keyword" aria-label="Action for muted words"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select>
+            </div>
+            <textarea rows="3" data-list="rules.keywords" placeholder="giveaway&#10;/\bairdrop\b/"></textarea>
+          </div>
+        </div>
+
+        <div class="card" data-search-label="Account country and history (X-Posed)" data-keywords="country region location xposed x-posed flag vpn username changes intel lookup">
+          <h3>Account country &amp; history</h3>
+          <p class="muted small">Reads country flags from the <b>X-Posed</b> extension for free with zero extra requests. Direct lookups via X's "About this account" data are optional and off by default.</p>
+          <label class="switch"><input type="checkbox" data-path="intel.useXposed" /><span>Read countries from X-Posed (no extra requests)</span></label>
+          <p class="muted small sees-sub" id="xposedHint"></p>
+          <label class="switch" data-keywords="xposed x-posed hidden blocked country"><input type="checkbox" data-path="rules.hideXposed" /><span>Remove accounts X-Posed hides before X draws them <span class="muted small">(saves judge calls; ends when X-Posed shows them again, or after 7 days)</span></span></label>
+          <div class="row">
+            <label class="switch"><input type="checkbox" data-path="intel.enabled" /><span>Also look accounts up myself <span class="muted small">(cached 30 days; followed accounts skipped)</span></span></label>
+            <span class="grow"></span>
+            <label class="inline-field"><span class="muted small">Max/min:</span><input type="number" min="1" max="60" class="inline narrow" data-path="intel.perMinute" /></label>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label>Catch accounts based in (country/region names as X shows them, one per line)</label>
+              <select class="rule-act" data-path="rules.actions.country" aria-label="Action for blocked countries"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select>
+            </div>
+            <textarea rows="3" data-list="rules.countries" placeholder="Country name"></textarea>
+          </div>
+          <div class="rule-list">
+            <div class="rule-row"><label class="switch"><input type="checkbox" data-path="rules.hideVpnFlagged" /><span>Accounts flagged as possibly inaccurate location / VPN <span class="muted small">(needs own lookups)</span></span></label><select class="rule-act" data-path="rules.actions.vpn" aria-label="Action for VPN-flagged accounts"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+            <div class="rule-row" data-keywords="username changes renamed handles"><div class="rule-inline"><span>Accounts that changed username at least</span><input type="number" min="0" class="inline narrow" data-path="rules.maxUsernameChanges" aria-label="Username changes count" /><span>times <span class="muted small">(0 = off; needs own lookups)</span></span></div><select class="rule-act" data-path="rules.actions.renames" aria-label="Action for renamed accounts"><option value="">Default</option><option value="hide">Hide</option><option value="collapse">Collapse</option><option value="stamp">SLOP stamp</option><option value="blur_stamp">Blur + stamp</option><option value="blur">Blur</option><option value="label">Label only</option></select></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================= ON X -->
+      <section data-panel="onpage" hidden>
+        <div class="sec-head">
+          <div>
+            <h2>On X</h2>
+            <p class="muted small">Where caught posts go, how overlays &amp; buttons sit on X, and how bundled add-ons integrate.</p>
+          </div>
+        </div>
+
+        <!-- Restored Where caught posts go (In place, Cards panel, Preview mode) -->
+        <div class="card" id="whereCaughtCard" data-search-label="Where caught posts go (In place, Cards panel, Preview mode)" data-keywords="cards panel board preview mode keep in feed caught posts right column">
+          <div class="card-head">
+            <h3>Where caught posts go</h3>
+            <span class="muted small">Handle caught posts in the feed, move them to Cards panel, or preview non-destructively</span>
+          </div>
+          <div class="choice-grid" role="radiogroup" aria-label="Where caught posts go">
+            <label class="choice">
+              <input type="radio" name="keepMode" value="log" />
+              <span class="choice-title">In place</span>
+              <span class="choice-desc">Apply each filter's and rule's chosen action (Hide, Collapse, SLOP stamp, Blur, or Label) directly in the timeline.</span>
+            </label>
+            <label class="choice" data-search-label="Cards panel (docked caught-posts column)" data-keywords="cards panel board caught column side right">
+              <input type="radio" name="keepMode" value="cards" />
+              <span class="choice-title">Cards panel</span>
+              <span class="choice-desc">Move caught posts out of the main feed into a multi-column cards panel on the right with media &amp; 1-click feedback.</span>
+            </label>
+            <label class="choice" data-search-label="Preview mode (mark Hide & Collapse posts in feed)" data-keywords="preview mode keep in feed test non-destructive">
+              <input type="radio" name="keepMode" value="both" />
+              <span class="choice-title">Preview mode</span>
+              <span class="choice-desc">Keep Hide &amp; Collapse posts visible in the feed with a stamp or blur so you can audit filters without losing saved actions.</span>
+            </label>
+          </div>
+
+          <div class="sub-card" id="cardsOptsBox" hidden>
+            <div class="grid2">
+              <div class="field">
+                <label>Which caught posts move to Cards panel</label>
+                <select data-path="board.take">
+                  <option value="all">All caught posts (Hide, Collapse, Stamp &amp; Blur)</option>
+                  <option value="removed">Only Hide &amp; Collapse posts (leave stamped posts in feed)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Columns inside Cards panel</label>
+                <select data-path="board.cols" data-num="1">
+                  <option value="1">1 column</option>
+                  <option value="2">2 columns</option>
+                  <option value="3">3 columns</option>
+                  <option value="4">4 columns</option>
+                </select>
+              </div>
+            </div>
+            <div class="checks">
+              <label class="switch"><input type="checkbox" data-path="board.half" /><span>Take half the screen when room allows</span></label>
+              <label class="switch"><input type="checkbox" data-path="board.beside" /><span>Shift X's feed left to sit beside it</span></label>
+              <label class="switch"><input type="checkbox" data-path="board.homeOnly" /><span>Only on Home (For you &amp; Following)</span></label>
+              <label class="switch"><input type="checkbox" data-path="board.feedOrder" /><span>Keep Home timeline order</span></label>
+              <label class="switch"><input type="checkbox" data-path="board.follow" /><span>Follow timeline scroll position</span></label>
+              <label class="switch"><input type="checkbox" data-path="board.pictures" /><span>Show pictures on cards</span></label>
+              <label class="switch"><input type="checkbox" data-path="board.videos" /><span>Play videos on cards</span></label>
+              <label class="switch"><input type="checkbox" data-path="board.autoplay" /><span>Autoplay muted videos</span></label>
+              <label class="switch"><input type="checkbox" data-path="board.counts" /><span>Show engagement counts</span></label>
+            </div>
+          </div>
+
+          <div class="sub-card" id="previewOptsBox" hidden>
+            <div class="field">
+              <label>In Preview mode, show Hide &amp; Collapse posts with</label>
+              <select data-path="keepStyle">
+                <option value="stamp">Red SLOP stamp</option>
+                <option value="blur_stamp">Blur + Red SLOP stamp</option>
+                <option value="blur">Blur post</option>
+                <option value="label">Label only</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>While posts are being judged</h3>
+          <div class="field">
+            <label>Wait for the judge before showing new posts, up to</label>
+            <div class="slider"><input type="range" min="0" max="10000" step="250" data-path="holdMs" /><output data-out="holdMs"></output></div>
+            <div class="row preset-row">
+              <span class="muted small">Suggested presets:</span>
+              <button type="button" class="ghost tiny hold-preset" data-ms="1500">1.5 s (Jev)</button>
+              <button type="button" class="ghost tiny hold-preset" data-ms="3000">3 s</button>
+              <button type="button" class="ghost tiny hold-preset" data-ms="5000">5 s (Claude Haiku)</button>
+              <button type="button" class="ghost tiny hold-preset" data-ms="9000">9 s (Thinking)</button>
+            </div>
+            <p class="muted small" id="holdModeNote"></p>
+          </div>
+          <div class="field" data-keywords="pending waiting unjudged not yet judged glow yellow blur indicator">
+            <label>Posts still waiting are</label>
+            <div class="seg" role="radiogroup" aria-label="While a post is waiting for the judge">
+              <label class="seg-opt"><input type="radio" name="pendingStyle" data-path="pendingStyle" value="none" /><span>Show normally</span></label>
+              <label class="seg-opt"><input type="radio" name="pendingStyle" data-path="pendingStyle" value="glow" /><span>Yellow corner glow</span></label>
+              <label class="seg-opt"><input type="radio" name="pendingStyle" data-path="pendingStyle" value="blur" /><span>Blur until judged</span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-search-label="Post overlays, SLOP stamp & per-post ⛨ button" data-keywords="stamp text angle word look post flag shield button action bar">
+          <div class="card-head"><h3>Post overlays &amp; SLOP stamp</h3><span class="muted small">Stamp appearance and per-post quick flag</span></div>
+          <div class="fold-body">
+            <div class="grid2">
+              <div class="field"><label>Stamp text</label><input type="text" data-path="ui.stampText" maxlength="20" placeholder="SLOP" /></div>
+              <div class="field"><label>Angle</label>
+                <div class="slider"><input type="range" min="-35" max="35" step="1" data-path="ui.stampAngle" /><output data-out="ui.stampAngle"></output></div>
+              </div>
+            </div>
+            <div class="grid2">
+              <div class="field" data-keywords="red tint colour color caught label stamp dark strength"><label>Red tint on stamped and labelled posts</label>
+                <div class="slider"><input type="range" min="0" max="40" step="1" data-path="ui.caughtTint" /><output data-out="ui.caughtTint"></output></div>
+              </div>
+              <label class="switch" data-keywords="red glow sides edge caught label stamp"><input type="checkbox" data-path="ui.caughtGlow" /><span>Soft red glow at their sides</span></label>
+            </div>
+            <div class="stamp-preview-wrap">
+              <div class="stamp-preview-post">
+                <div class="sp-who">@clipfarm_daily · 2h</div>
+                <div class="sp-text">NO WAY he actually did this 😭😭 wait for the end #viral</div>
+              </div>
+              <div class="stamp-preview-ov"><div class="stamp-preview-box" id="stampPreview"><span class="sp-word" id="stampPreviewWord">SLOP</span><span class="sp-sub">ENGAGEMENT SLOP · 94%</span></div></div>
+            </div>
+            <label class="switch" data-keywords="flag shield mark as slop tweet action row button"><input type="checkbox" data-path="ui.showPostFlag" /><span>Show ⛨ "mark as slop" button in each post's action row</span></label>
+          </div>
+        </div>
+
+        <!-- On-page ⛨ & 📋 controls -->
+        <div class="card" data-search-label="On-page ⛨ & 📋 controls placement" data-keywords="dock floating toolbar xrev bottom bar chip mini position">
+          <h3>On-page ⛨ &amp; 📋 controls</h3>
+          <p class="muted small">In Auto mode, ⛨ and 📋 dock directly inside xrev's bottom-right bar so there are never two stacked floating bars. When xrev is off or minimized (or Floating mode is picked), they appear as a draggable pill.</p>
+          <div class="stack-sm">
+            <label class="switch"><input type="checkbox" data-path="ui.showChip" /><span>Show ⛨ &amp; 📋 controls on X</span></label>
+            <div class="field">
+              <label>Placement on X</label>
+              <div class="seg" role="radiogroup" aria-label="On-page controls placement">
+                <label class="seg-opt"><input type="radio" name="dockMode" data-path="ui.dockMode" value="auto" /><span>Inside xrev's bottom bar (auto)</span></label>
+                <label class="seg-opt"><input type="radio" name="dockMode" data-path="ui.dockMode" value="float" /><span>Separate floating ⛨ dock</span></label>
+              </div>
+            </div>
+            <label class="switch"><input type="checkbox" data-path="ui.chipMini" /><span>Compact icon-only buttons (hide counts on ⛨ &amp; 📋)</span></label>
+          </div>
+          <div class="row">
+            <button type="button" id="resetChip">Reset dock &amp; window position</button>
+          </div>
+          <div class="plain-sec">
+            <div class="adv-body">
+              <div class="field">
+                <label>Single-column timeline width <span class="muted small">(0 = auto; ignored while xrev multi-column grid is active)</span></label>
+                <div class="slider"><input type="range" min="0" max="1800" step="20" data-path="ui.feedWidth" /><output data-out="ui.feedWidth"></output></div>
+              </div>
+              <label class="switch"><input type="checkbox" data-path="debug" /><span>Debug logging in the page console</span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bundled Add-ons -->
+        <div class="card" id="addonsCard" data-search-label="Bundled add-ons: xrev & Tweet Grabber" data-keywords="xrev grabber addons add-ons userscript tampermonkey masonry grid columns logger">
+          <div class="card-head">
+            <h3>Bundled add-ons on X</h3>
+            <span class="muted small">Their on/off switches are at the top of this page.</span>
+          </div>
+          <div class="msg warn" id="addonsDup" hidden></div>
+          <div class="pair-grid">
+            <div class="sub-card" data-search-label="xrev add-on" data-keywords="xrev masonry grid columns split panel popup mini player hotkeys quick block unblur counterfeed">
+              <div class="row">
+                <h4 class="grow">xrev <span class="muted small">9.14</span></h4>
+                <span class="pill-state" id="xrevState"></span>
+              </div>
+              <p class="muted small">Masonry columns, split panel / popup, mini player, hotkeys, quick block, and sensitive-media unblur. Layout &amp; media settings live in <b>⚙</b> on xrev's bottom bar; feed-filtering rules are unified into <b>Free Rules</b>.</p>
+              <div class="row">
+                <button type="button" class="ghost tiny" data-goto="rules">Open Free Rules</button>
+              </div>
+              <label class="switch small-sw" data-keywords="counterfeed feed filter order tokens"><input type="checkbox" data-path="modules.cfFirst" /><span>Run any active xrev pre-filter rules before AI judging</span></label>
+            </div>
+            <div class="sub-card" data-search-label="Tweet Grabber add-on" data-keywords="grabber log logger export save copy markdown html json posts xlog">
+              <div class="row">
+                <h4 class="grow">Post logger <span class="muted small">Tweet Grabber 3.0</span></h4>
+                <span class="pill-state" id="grabberState"></span>
+              </div>
+              <p class="muted small">In-memory post logger &amp; exporter (text, Markdown, HTML, JSON). Integrated as the <b>📋</b> button alongside <b>⛨</b>; switching Post logger off pauses recording live.</p>
+              <label class="switch small-sw" data-keywords="filtered caught removed log"><input type="checkbox" data-path="modules.logFiltered" /><span>Log removed posts too <span class="muted small">(tagged with who caught them &amp; why)</span></span></label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================= ARCHIVE & TUNING -->
+      <section data-panel="archive" hidden>
+        <div class="sec-head">
+          <div>
+            <h2>Archive &amp; Tuning</h2>
+            <p class="muted small">Browse judged posts, teach the judge with your labels, and test threshold changes for free using cached scores.</p>
+          </div>
+          <span class="grow"></span>
+          <div class="seg" role="tablist" aria-label="Archive & Tuning views">
+            <label class="seg-opt"><input type="radio" name="archSub" value="posts" checked /><span>Judged Posts</span></label>
+            <label class="seg-opt"><input type="radio" name="archSub" value="tune" /><span>Calibration &amp; Sweep</span></label>
+          </div>
+        </div>
+
+        <!-- Sub-view 1: Judged Posts Archive -->
+        <div id="archSubPosts" class="stack">
+          <div class="card">
+            <div class="row">
+              <select id="archiveFilter" aria-label="Filter archived posts">
+                <option value="filtered">Caught posts</option>
+                <option value="all">Everything</option>
+                <option value="shown">Shown posts</option>
+                <option value="labelled">Labelled by me</option>
+              </select>
+              <input type="search" id="archiveSearch" placeholder="Search text or @handle…" />
+              <span id="archiveCount" class="muted small"></span>
+              <button type="button" id="exportArchive" class="ghost tiny">Export JSONL</button>
+              <button type="button" id="clearArchive" class="danger ghost tiny">Clear</button>
+            </div>
+            <div class="row archive-storage">
+              <label class="switch"><input type="checkbox" data-path="archive.enabled" /><span>Keep local archive of judged posts</span></label>
+              <span class="grow"></span>
+              <label class="inline-field"><span class="muted small">Keep unlabelled posts for</span><input type="number" min="1" class="inline" data-path="archive.retentionDays" /><span class="muted small">days</span></label>
+            </div>
+          </div>
+          <div id="archiveList" class="archive"></div>
+          <div class="row"><button type="button" id="moreArchive">Load more</button></div>
+        </div>
+
+        <!-- Sub-view 2: Calibration & Threshold Tuning -->
+        <div id="archSubTune" class="stack" hidden>
+          <div class="card" id="learningCard" data-search-label="Calibrate judge from your labels (auto-update)" data-keywords="learn calibration examples labels slop not slop auto-update">
+            <h3>Calibrate judge from your labels</h3>
+            <p class="muted small">Includes up to 10 of your local <b>Slop</b> and <b>Not slop</b> examples in future judge prompts (100% local in IndexedDB, never saved in AI chats).</p>
+            <label class="switch"><input type="checkbox" data-path="learning.autoUpdate" /><span>Auto-update calibration whenever I label a post</span></label>
+            <div class="row">
+              <button type="button" id="reloadLearning" class="primary">Reload from labels now</button>
+              <button type="button" id="clearLearning" class="ghost">Clear learned examples</button>
+            </div>
+            <div id="learningStatus" class="muted small"></div>
+          </div>
+
+          <div class="card" data-search-label="Threshold sweep against your archive" data-keywords="sweep threshold histogram tune sensitivity">
+            <h3>Threshold sweep (free, from cached scores)</h3>
+            <p class="muted small">See how each threshold performs on posts you've already seen and labelled. Click <b>Use</b> on any row to apply that threshold directly.</p>
+            <div id="sweep" class="stack"></div>
+          </div>
+
+          <div class="card" data-search-label="Replay recent archived posts" data-keywords="replay rejudge re-judge recent posts">
+            <h3>Replay recent posts</h3>
+            <p class="muted small">Re-evaluates your latest archived posts with current filters. Unchanged questions reuse cached scores for free.</p>
+            <div class="row">
+              <label class="inline-field"><span class="muted small">Recent posts:</span><input type="number" id="replayN" value="100" min="1" max="500" class="inline" /></label>
+              <button type="button" id="replayRun" class="primary">Replay</button>
+            </div>
+            <div id="replayOut" class="stack-sm"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <template id="filterTpl">
+    <div class="fcard">
+      <div class="fc-head">
+        <label class="switch" title="Turn this filter on or off"><input type="checkbox" class="f-enabled" aria-label="Filter on" /></label>
+        <input type="text" class="f-name" placeholder="Filter name" aria-label="Filter name" />
+        <button type="button" class="f-more icon-btn" aria-expanded="false" title="Edit the yes/no question">▾</button>
+      </div>
+      <div class="fc-thr" title="How sure the judge must be before catching a post. Lower catches more.">
+        <span class="thr-lbl">Catch ≥</span>
+        <input type="range" class="f-threshold" min="0.05" max="0.99" step="0.01" aria-label="Confidence threshold" />
+        <output class="f-thr-out"></output>
+      </div>
+      <div class="fc-meta">
+        <select class="f-action act" aria-label="Action when matched" title="What happens when this filter matches">
+          <option value="hide">Hide</option>
+          <option value="collapse">Collapse</option>
+          <option value="stamp">SLOP stamp</option>
+          <option value="blur_stamp">Blur + stamp</option>
+          <option value="blur">Blur</option>
+          <option value="label">Label only</option>
+        </select>
+      </div>
+      <div class="fc-body" hidden>
+        <div class="field">
+          <label>Yes/no question for the judge (yes = catch post)</label>
+          <textarea class="f-question" rows="4" placeholder="Is this post …?"></textarea>
+        </div>
+        <div class="row">
+          <button type="button" class="f-dup ghost tiny">Duplicate</button>
+          <span class="grow"></span>
+          <button type="button" class="f-delete danger ghost tiny">Delete</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

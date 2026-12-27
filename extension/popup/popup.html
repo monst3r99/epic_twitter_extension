@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Feed Firewall</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="../icons/icon32.png" alt="" width="22" height="22" />
+      <span class="name">Feed Firewall</span>
+      <span id="ver" class="ver"></span>
+    </div>
+    <label class="switch master" title="Everything: the judge, xrev and the post logger">
+      <input type="checkbox" data-switch="all" />
+      <span id="allTxt">All on</span>
+    </label>
+  </header>
+
+  <main class="body">
+    <section class="power" role="group" aria-label="Switches">
+      <label class="switch" title="AI filters and free rules"><input type="checkbox" data-switch="judge" /><span>Judge</span></label>
+      <label class="switch" title="Changes when X reloads"><input type="checkbox" data-switch="xrev" /><span>xrev</span></label>
+      <label class="switch" title="Tweet Grabber post logger"><input type="checkbox" data-switch="grabber" /><span>Post logger</span></label>
+    </section>
+    <div class="reload" id="reloadRow" hidden><span>Reload X so add-on changes take effect.</span><button type="button" id="reloadX" class="btn primary tiny">Reload X</button></div>
+
+    <section class="status-card" id="judgeCard">
+      <div class="sc-left">
+        <span class="dot" id="jDot"></span>
+        <div class="sc-text">
+          <div class="sc-title" id="jTitle">Checking judge…</div>
+          <div class="sc-sub" id="jSub"></div>
+        </div>
+      </div>
+      <button type="button" id="jAct" class="btn primary tiny" hidden></button>
+    </section>
+
+    <section class="stats" id="stats">
+      <div class="stat"><b id="stSeen">0</b><span>Judged today</span></div>
+      <div class="stat"><b id="stCaught">0</b><span id="stPct">Caught today</span></div>
+      <div class="stat"><b id="stTok">0</b><span id="stCost">Tokens today</span></div>
+    </section>
+
+    <section class="sec" id="modeSec">
+      <label class="row act-row"><span>Where caught posts go</span>
+        <select id="keepMode">
+          <option value="log">In place</option>
+          <option value="cards">Cards panel</option>
+          <option value="both">Preview mode</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="sec" id="filtersSec">
+      <div class="sec-head">
+        <span class="sec-title">AI Filters <span class="count" id="filCount"></span></span>
+        <button type="button" class="link" data-open="filters">Add or edit</button>
+      </div>
+      <label class="row act-row"><span>When a post is caught</span>
+        <select id="allAct"></select>
+      </label>
+      <div id="filterList" class="flist"></div>
+    </section>
+
+    <section class="sec slim">
+      <label class="switch row-sw">
+        <input type="checkbox" id="showChip" />
+        <span>Show ⛨ &amp; 📋 controls on X</span>
+      </label>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <button type="button" id="openSettings" class="btn primary grow">Settings</button>
+    <button type="button" class="btn ghost" data-open="rules">Rules</button>
+    <button type="button" class="btn ghost" data-open="judge">Judge</button>
+    <button type="button" class="btn ghost" data-open="archive">Archive</button>
+  </footer>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

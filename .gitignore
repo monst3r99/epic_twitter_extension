@@ -1,0 +1,5 @@
+# Made on your PC by enable-autostart.cmd: contains your folder path
+bridge/native-host.json
+
+# Backups can contain API keys
+feed-firewall-backup-*.json

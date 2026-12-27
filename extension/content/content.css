@@ -1,0 +1,326 @@
+/* Feed Firewall: DOM fallback styles (only for posts whose verdict arrived after X rendered them). */
+
+[data-testid="cellInnerDiv"][data-xfw-hidden],
+li[data-xfw-hidden] {
+  display: none !important;
+}
+
+/* Still waiting for the judge: a yellow glow in the top-left corner and along the left edge. */
+article[data-xfw-pending="glow"] {
+  box-shadow: inset 3px 0 0 rgba(255, 173, 31, 0.95) !important;
+  background-image: radial-gradient(circle at 0 0, rgba(255, 173, 31, 0.26), rgba(255, 173, 31, 0.08) 70px, transparent 140px) !important;
+  transition: box-shadow 0.2s ease;
+}
+
+article[data-xfw-pending]:not([data-xfw-pending="glow"]) {
+  filter: blur(9px) saturate(0.4);
+  opacity: 0.55;
+  pointer-events: none;
+  transition: filter 0.15s ease, opacity 0.15s ease;
+}
+
+article[data-xfw-collapsed] > :not(.xfw-bar) {
+  display: none !important;
+}
+
+/* X lays a post out as a row (avatar | content). Our bars go on their own line above it, full width;
+   without this the "Shown anyway" bar sat beside the post and squeezed it into a thin strip. */
+article:has(> .xfw-bar),
+article:has(> .xfw-again),
+article:has(> .xfw-tag) {
+  flex-wrap: wrap !important;
+}
+.xfw-bar,
+.xfw-again,
+.xfw-tag {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+/* "Filtered" and the button on the first line, the reasons flowing under and around them: compact in
+   narrow grid columns, nothing spilling past the card or under the button. */
+.xfw-bar,
+.xfw-again {
+  display: flow-root !important;
+}
+.xfw-bar > .xfw-bar-acts,
+.xfw-again > button {
+  float: right;
+  margin: 0 0 2px 8px;
+}
+.xfw-bar > .xfw-rs,
+.xfw-again > .xfw-rs {
+  display: block !important;
+}
+.xfw-bar > .xfw-rs > b,
+.xfw-again > .xfw-rs > b {
+  display: inline;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+.xfw-bar > .xfw-rs > .xfw-r,
+.xfw-again > .xfw-rs > .xfw-r {
+  display: inline-block;
+  margin: 2px 6px 2px 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.xfw-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 14px;
+  font: 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: rgb(113, 118, 123);
+}
+/* Reasons as chips that wrap onto new lines: no dots, nothing cut off. */
+.xfw-rs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.xfw-rs > b { font-weight: 700; margin-right: 2px; }
+.xfw-rs > .xfw-r {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(113, 118, 123, 0.16);
+  white-space: nowrap;
+}
+.xfw-blur-pill .xfw-rs > .xfw-r { background: rgba(255, 255, 255, 0.1); }
+.xfw-bar button {
+  flex: none;
+  font: inherit;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(83, 100, 113);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* A post you chose to show anyway: slim bar to put it back. */
+.xfw-again {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 5px 14px;
+  font: 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: rgb(113, 118, 123);
+  border-bottom: 1px dashed rgba(113, 118, 123, 0.35);
+}
+
+.xfw-again button {
+  flex: none;
+  font: inherit;
+  padding: 1px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(83, 100, 113);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.xfw-again button:hover { border-color: rgb(29, 155, 240); color: rgb(29, 155, 240); }
+
+
+/* Label mode: just the reasons, in red, on a line above the post. */
+.xfw-tag {
+  padding: 6px 12px 4px;
+}
+.xfw-tag > .xfw-rs > .xfw-r {
+  font: 700 11px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: 2px 8px;
+  background: rgba(244, 33, 46, 0.14);
+  color: #ff5964;
+}
+
+/* Stamped and labelled posts: a red tint, and a soft red glow at the sides in the manner of the yellow one above.
+   Both are set in the ⛨ window or the settings (applyCaughtLook in content.js). The glow is a tiny fixed picture
+   (a 64 px fade and a 2 px edge, for each side), not gradients and shadows: a feed full of those flickered on some
+   graphics chips. X fades a post's background and shadow over 0.2 s; not here, so there is nothing to animate. */
+article[data-xfw-stamp],
+article[data-xfw-label] {
+  background-color: rgba(244, 33, 46, var(--xfw-tint, 0.06)) !important;
+  background-image:
+    url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN4ERAyEwAF1gImG3z0UwAAAABJRU5ErkJggg=="),
+    url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN4ERAyEwAF1gImG3z0UwAAAABJRU5ErkJggg=="),
+    url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAABCAYAAABubagXAAAAZElEQVR42k3DSwqCABiFUdNSM/OFihUVqaRS0WMlDtr/uGX0De7gP3Cc3/z98M0Xn3zwzhsnjhx4Zc+OLS8888QjD9xzx4Y1K5YsmDNjqoluzVg3GplrDTUwfV3p0vTU1YXp/AFoL2e0pUFCWgAAAABJRU5ErkJggg=="),
+    url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAABCAYAAABubagXAAAAZElEQVR42k3DSwqCABiFUdNSM/OFihUVqaRS0WMlDtr/uGX0De7gP3Cc3/x1uDBd9XRprtTXwAx1rZG50Vi3ZqKpZsxZsGTFmg133PPAI08888KWHXteOXDkxBvvfPDJF9/8/AFZhWe00HH3LQAAAABJRU5ErkJggg==") !important;
+  background-position: 0 0, 100% 0, 0 0, 100% 0 !important;
+  background-size: calc(2px * var(--xfw-glow, 1)) 100%, calc(2px * var(--xfw-glow, 1)) 100%, calc(64px * var(--xfw-glow, 1)) 100%, calc(64px * var(--xfw-glow, 1)) 100% !important;
+  background-repeat: no-repeat !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+
+/* Blur & angled red SLOP rubber-stamp modes (keeps layout intact — zero xrev masonry gaps). */
+article[data-xfw-blur],
+article[data-xfw-stamp] {
+  position: relative !important;
+  overflow: hidden;
+}
+article[data-xfw-blur] > :not(.xfw-overlay) {
+  filter: blur(11px) saturate(0.35);
+  opacity: 0.42;
+  user-select: none;
+  pointer-events: none;
+  transition: filter 0.16s ease, opacity 0.16s ease;
+}
+article[data-xfw-stamp]:not([data-xfw-blur]) > :not(.xfw-overlay) {
+  opacity: 0.72;
+  transition: opacity 0.16s ease;
+}
+.xfw-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  padding: 12px;
+}
+article[data-xfw-blur] > .xfw-overlay {
+  background: rgba(15, 18, 21, 0.22);
+}
+.xfw-stamp {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 18px 5px;
+  border: 4px solid rgba(236, 30, 44, 0.92);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px rgba(236, 30, 44, 0.28) inset, 0 3px 16px rgba(0, 0, 0, 0.28);
+  background: rgba(20, 8, 10, 0.56);
+  color: #ff2d3b;
+  transform: rotate(var(--xfw-angle, -16deg));
+  text-align: center;
+  user-select: none;
+  max-width: 78%;
+  box-sizing: border-box;
+}
+.xfw-stamp-word {
+  font: 900 28px/1 "Impact", "Arial Black", system-ui, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+/* One reason per row; a long one wraps inside the stamp instead of running past it. */
+.xfw-stamp-sub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font: 700 10px/1.25 system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 196, 200, 0.96);
+  max-width: 100%;
+}
+.xfw-stamp-sub > .xfw-r { display: block; max-width: 100%; overflow-wrap: anywhere; }
+.xfw-blur-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(21, 24, 28, 0.86);
+  color: #e7e9ea;
+  font: 600 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+.xfw-peek {
+  pointer-events: auto;
+  font: 600 11px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(21, 24, 28, 0.84);
+  color: #e7e9ea;
+  cursor: pointer;
+}
+.xfw-peek:hover {
+  border-color: #1d9bf0;
+  background: rgba(21, 24, 28, 0.96);
+}
+.xfw-ov-acts {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  gap: 5px;
+}
+/* "Not slop" joins the button when you point at the post. */
+.xfw-ov-acts > .xfw-peek:first-child {
+  display: none;
+}
+article:hover > .xfw-overlay > .xfw-ov-acts > .xfw-peek:first-child,
+.xfw-ov-acts:focus-within > .xfw-peek:first-child {
+  display: block;
+}
+.xfw-bar-acts {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  gap: 5px;
+}
+
+/* The ⛨ button: normally its own slot at the end of X's action row (reply / repost / like …). */
+.xfw-flag-wrap {
+  display: flex;
+  align-items: center;
+}
+.xfw-flag {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgb(113, 118, 123);
+  font-size: 15px;
+  line-height: 34px;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+.xfw-flag:hover {
+  opacity: 1;
+  color: rgb(244, 33, 46);
+  background: rgba(244, 33, 46, 0.1);
+}
+/* Fallback when a post has no action row: bottom-right corner, only while you hover the post. */
+article[data-xfw-float] {
+  position: relative;
+}
+.xfw-flag.float {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  line-height: 26px;
+  opacity: 0;
+  pointer-events: none;
+}
+article[data-xfw-float]:hover > .xfw-flag.float {
+  opacity: 0.8;
+  pointer-events: auto;
+}
+
+/* Narrow xrev columns: a smaller ⛨ so X's action row fits. */
+html.xrev-grid [data-xrev~="xrev-content"] .xfw-flag {
+  width: 20px;
+  height: 20px;
+  font-size: 12.5px;
+  line-height: 20px;
+}
