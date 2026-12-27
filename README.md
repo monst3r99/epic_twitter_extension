@@ -5,7 +5,7 @@ collapses the ones you don't want. Hidden posts are taken out **before X draws t
 
 By [firmclaw189](https://x.com/firmclaw189) · [MIT licence](LICENSE) · AI agents: read [README_FOR_BOTS.md](README_FOR_BOTS.md)
 
-![An X feed in four columns, with caught posts in red and labelled with the reason](screenshot.png)
+![An X feed in four columns, with caught posts in red and labelled with the reason](feed.png)
 
 - **Say what you don't want in plain words**: "crypto shilling", "rage bait". Every match shows its reason and score.
 - **Free rules** that need no AI: ads, reposts, videos, muted words, accounts, countries, languages, re-uploaded videos and more.
